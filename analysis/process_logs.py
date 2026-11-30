@@ -34,7 +34,9 @@ class Log:
 
         self.regexes = {"high_cpu": high_cpu_regex,
                         "view": "^/view/",
-                        "eprint": "^/id/"}
+                        "eprint": "^/id/",
+                        "shibboleth": "^/(shibboleth|cgi/shibboleth|Shibboleth)"
+                        }
 
         self.keys = ["total"] + [key for key in self.regexes.keys()]
 
@@ -352,13 +354,30 @@ class BEVISProcessor:
 
         total_hits = Log.safe_get_from_dict(front_hits, hit_type, "hits")
 
+        # how many were stopped by the final nginx (missing from the apache log)
+        reached_eprints_count = Log.safe_get_from_dict(post_cache_hits, hit_type, "hits")
+        shibboleth_count = Log.safe_get_from_dict(post_cache_hits, "shibboleth", "hits")
+
+        # shibboleth requests directly bypass anubis and the second nginx instance, so don't count them
+        hit_cache_and_rate_limit_count = Log.safe_get_from_dict(post_anubis_hits, hit_type, "hits") - (
+                    reached_eprints_count - shibboleth_count)
+
+        # shibboleth bypasses anubis, so pretend it got through anubis for the block rate to make sense, same as for hit_cache_and_rate_limit_count but expressed in a different way
+        relevant_anubis_passthrough = Log.safe_get_from_dict(post_anubis_hits, hit_type, "hits") + shibboleth_count
+
+
+
         if total_hits != 0:
-            anubis_pass = 100 * Log.safe_get_from_dict(post_anubis_hits, hit_type, "hits") / total_hits
+            anubis_pass = 100 * relevant_anubis_passthrough / total_hits
         else:
             anubis_pass = 0
+
         anubis_blocked = 100 - anubis_pass
 
-
+        if total_hits != 0:
+            shibboleth = 100 * shibboleth_count / total_hits
+        else:
+            shibboleth = 0
 
         #how many were 503ed by the final nginx, will appear in the second nginx log
         rate_limited_count = Log.safe_get_from_dict(post_anubis_hits, hit_type, "rate_limited")
@@ -367,9 +386,8 @@ class BEVISProcessor:
         else:
             rate_limited = 0
 
-        # how many were stopped by the final nginx (missing from the apache log)
-        hit_cache_and_rate_limit_count = Log.safe_get_from_dict(post_anubis_hits, hit_type, "hits") - Log.safe_get_from_dict(post_cache_hits, hit_type, "hits")
         hit_cache_count = hit_cache_and_rate_limit_count - rate_limited_count
+
         if total_hits != 0:
             hit_cache = 100* hit_cache_count/ total_hits
         else:
@@ -387,9 +405,11 @@ class BEVISProcessor:
             "post_cache_total" : Log.safe_get_from_dict(post_cache_hits, hit_type, "hits"),
             "rate_limit_blocked_total": rate_limited_count,
             "anubis_blocked_count":  Log.safe_get_from_dict(front_hits, hit_type, "hits") - Log.safe_get_from_dict(post_anubis_hits, hit_type, "hits"),
-            "anubis_blocked": 100 - anubis_pass,
+            "anubis_blocked": anubis_blocked,
 
             "rate_limited" : rate_limited,
+            "shibboleth_count": shibboleth_count,
+            "shibboleth": shibboleth,
             "hit_cache_count": hit_cache_count,
             "hit_cache": hit_cache,
             "reached_eprints_total_count": reached_eprints_total_count,
