@@ -395,7 +395,16 @@ class BEVISProcessor:
             "reached_eprints_total_count": reached_eprints_total_count,
             "reached_eprints_total" : reached_eprints_total
         }
-
+    
+    @staticmethod
+    def print_summary(processed_results):
+        for time_key in sorted([key for key in processed_results]):
+            try:
+                print(
+                    f"{time_key} : Total hits {processed_results[time_key]['total']['front_total']} Anubis blocked {processed_results[time_key]['total']['anubis_blocked']:.1f}% Cache hit {processed_results[time_key]['total']['hit_cache']:.1f}% Rate limited {processed_results[time_key]['total']['rate_limited']:.1f}% Reached EPrints {processed_results[time_key]['total']['reached_eprints_total']:.1f}% ({processed_results[time_key]['total']['reached_eprints_total_count']})")
+            except:
+                print(f"{time_key} : incomplete data")
+                # pass
 
 
 def parse_args():
@@ -405,25 +414,13 @@ def parse_args():
     parser.add_argument('-d', '--day', type=str, help="Day to process, YYYY-MM-DD", default=None)
     parser.add_argument('-s', '--start', type=int, help="Start day, relative to today (instead of --day)", default=None)
     parser.add_argument('-r', '--days', type=int, help="Days to process", default=1)
+    parser.add_argument('-j', '--json', type=str, help="Load JSON file", default=None)
+    parser.add_argument('-o', '--out', type=str, help="Path to directory to save JSON file", default=None)
 
     # TODO options for more advanced analysis, by default we will just process hits for yesterday
     return parser.parse_args()
 
-if __name__ == "__main__":
-    args = parse_args()
-    nginx_path = args.nginx#"C:/Users/lpw1r25/Documents/BEVIS notes/nginx_logs"
-    apache_path = args.apache#"C:/Users/lpw1r25/Documents/BEVIS notes/apache_logs"
-    #datetime.date(2026, 11, 18)
-    if args.day is None:
-        if args.start is None:
-            examine_day = datetime.datetime.today().date()
-        else:
-            examine_day = datetime.datetime.today().date() + datetime.timedelta(days=args.start)
-    else:
-        examine_day = datetime.date.fromisoformat(args.day)
-
-    until_day = examine_day + datetime.timedelta(days=args.days)
-
+def process_logs(nginx_path, apache_path, examine_day, until_day, results_path="results.json"):
     print(f"Processing from {examine_day} to {until_day}")
 
     front_logs = get_logs_from_dir(nginx_path, examine_day, until_day, "front_access.log", nginx=True)
@@ -444,15 +441,49 @@ if __name__ == "__main__":
 
     # print(json.dumps(processor.processed_results, indent=2))
 
-    for time_key in sorted([key for key in processor.processed_results]):
-        try:
-            print(f"{time_key} : Total hits {processor.processed_results[time_key]['total']['front_total']} Anubis blocked {processor.processed_results[time_key]['total']['anubis_blocked']:.1f}% Cache hit {processor.processed_results[time_key]['total']['hit_cache']:.1f}% Rate limited {processor.processed_results[time_key]['total']['rate_limited']:.1f}% Reached EPrints {processor.processed_results[time_key]['total']['reached_eprints_total']:.1f}% ({processor.processed_results[time_key]['total']['reached_eprints_total_count']})")
-        except:
-            print(f"{time_key} : incomplete data")
-            # pass
+    BEVISProcessor.print_summary(processor.processed_results)
 
-    with open("results.json", "w") as jsonfile:
+    with open(results_path, "w") as jsonfile:
+        print(f"Writing results to {results_path}")
         json.dump(processor.processed_results, jsonfile, indent=2)
+
+def read_json_dump(json_path):
+    with open(json_path, "r") as f:
+        processed_results = json.load(f)
+
+    BEVISProcessor.print_summary(processed_results)
+
+
+if __name__ == "__main__":
+    args = parse_args()
+
+    if args.json is not None:
+        print(f"Reading {args.json}")
+        read_json_dump(args.json)
+    else:
+        nginx_path = args.nginx  # "C:/Users/lpw1r25/Documents/BEVIS notes/nginx_logs"
+        apache_path = args.apache  # "C:/Users/lpw1r25/Documents/BEVIS notes/apache_logs"
+        # datetime.date(2026, 11, 18)
+        if args.day is None:
+            if args.start is None:
+                examine_day = datetime.datetime.today().date()
+            else:
+                examine_day = datetime.datetime.today().date() + datetime.timedelta(days=args.start)
+        else:
+            examine_day = datetime.date.fromisoformat(args.day)
+
+        until_day = examine_day + datetime.timedelta(days=args.days)
+
+        outfile_path = args.out
+        if outfile_path is None:
+            outfile_path = "."
+        os.makedirs(outfile_path, exist_ok=True)
+        json_path = os.path.join(outfile_path, f"{examine_day}.json")
+
+
+
+        process_logs(nginx_path, apache_path, examine_day, until_day, json_path)
+
 
     #
     # def print_results(front_hits, post_anubis_hits, post_cache_hits, hit_types):
