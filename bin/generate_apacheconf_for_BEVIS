@@ -433,10 +433,10 @@ Include $extra_inc_path/$id.*.conf
 		if($alias->{'redirect'} eq "yes")
 		{
 			my $name = $alias->{name};
-			my $alias_conf = "<VirtualHost *:3000>
+			my $alias_conf = "\n<VirtualHost *:3000>
 	ServerName $name
 	Redirect / https://$securehost/
-</VirtualHost>";
+</VirtualHost>\n";
 
 			$new_config_contents .= $alias_conf;
 		}
