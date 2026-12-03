@@ -208,6 +208,14 @@ The remote_addresses argument expects CIDR notation, for a single IP use "/32".
       ]
 ```
 
+# Anubis User Agent Whitelist
+
+```
+- name: specific-user-agent
+    user_agent_regex: BobTheFriendlyBot
+    action: ALLOW
+```
+
 ### Acknowledgements
 
 Sir Bevis fighting lions SVG dervived from [Wikipedia](https://upload.wikimedia.org/wikipedia/commons/3/37/Taymouth_Hours_-_BL_YT13_f12r_%28Bevis_of_Hampton%29.jpg), Public Domain.
