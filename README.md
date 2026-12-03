@@ -86,6 +86,7 @@ flowchart LR
    NGX --> | All Other Pages | CACHE
    RATE -.-> | APIs | EPRINTS
    CACHE --> | Uncached Pages | EPRINTS
+   NGX --> | Logged in Users | EPRINTS
    
 ```
 
